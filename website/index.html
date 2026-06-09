@@ -2,24 +2,60 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
   <title>Graphify — Knowledge Graph for AI Coding Assistants</title>
-  <meta name="description" content="Type /graphify in your AI coding assistant and it maps your entire project — code, docs, PDFs, images, videos — into a knowledge graph you can query." />
+  <meta name="description" content="Type /graphify in your AI assistant and it maps your entire project into a queryable knowledge graph." />
+
+  <!-- Tailwind CSS (play CDN — no build step needed) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            emerald: {
+              400: '#4ade80',
+              500: '#22c55e',
+            }
+          },
+          keyframes: {
+            spotlight: {
+              '0%':   { opacity: '0', transform: 'translate(-72%, -62%) scale(0.5)' },
+              '100%': { opacity: '1', transform: 'translate(-50%, -40%) scale(1)' },
+            },
+            pulse: {
+              '0%, 100%': { opacity: '1' },
+              '50%':      { opacity: '0.4' },
+            },
+            spin: {
+              to: { transform: 'rotate(360deg)' },
+            },
+          },
+          animation: {
+            spotlight: 'spotlight 2s ease 0.75s 1 forwards',
+            pulse: 'pulse 2s cubic-bezier(0.4,0,0.6,1) infinite',
+            spin: 'spin 0.8s linear infinite',
+          },
+        }
+      }
+    }
+  </script>
+
+  <!-- Spline viewer web component -->
+  <script type="module" src="https://unpkg.com/@splinetool/viewer@1.9.82/build/spline-viewer.js"></script>
+
   <style>
     :root {
-      --green:      #22c55e;
-      --green-bright: #4ade80;
-      --amber:      #f59e0b;
-      --bg:         #030706;
-      --bg2:        #0a110d;
-      --bg3:        #0f1a13;
-      --border:     rgba(34,197,94,.18);
-      --text:       #e2e8e4;
-      --muted:      #7a9382;
-      --font-mono:  'JetBrains Mono', 'Fira Code', 'Cascadia Code', ui-monospace, monospace;
+      --bg:      #030706;
+      --bg2:     #0a110d;
+      --bg3:     #0f1a13;
+      --border:  rgba(34,197,94,.15);
+      --text:    #e2e8e4;
+      --muted:   #7a9382;
+      --green:   #22c55e;
+      --green2:  #4ade80;
+      --amber:   #f59e0b;
     }
-
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     html { scroll-behavior: smooth; }
 
@@ -27,853 +63,384 @@
       background: var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-      font-size: 16px;
-      line-height: 1.65;
       overflow-x: hidden;
+      -webkit-text-size-adjust: 100%;
+      -webkit-tap-highlight-color: transparent;
     }
 
-    a { color: var(--green-bright); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-
-    /* ── GRID NOISE BACKDROP ── */
     body::before {
       content: '';
       position: fixed;
       inset: 0;
       background-image:
-        linear-gradient(var(--border) 1px, transparent 1px),
-        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+        linear-gradient(rgba(34,197,94,.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(34,197,94,.06) 1px, transparent 1px);
       background-size: 48px 48px;
       pointer-events: none;
       z-index: 0;
     }
 
-    /* ── ANIMATED GRAPH CANVAS ── */
-    #graph-bg {
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      opacity: .45;
+    /* loader */
+    .loader {
+      width: 32px; height: 32px;
+      border: 3px solid rgba(34,197,94,.2);
+      border-top-color: #22c55e;
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* spotlight */
+    .spotlight-svg {
+      animation: spotlight 2s ease 0.75s 1 forwards;
+      opacity: 0;
+    }
+    @keyframes spotlight {
+      0%   { opacity: 0; transform: translate(-72%, -62%) scale(0.5); }
+      100% { opacity: 1; transform: translate(-50%, -40%) scale(1); }
     }
 
-    /* ── LAYOUT ── */
-    .container {
-      position: relative;
-      z-index: 1;
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 0 24px;
-    }
+    /* mobile nav drawer */
+    #mobile-menu { display: none; }
+    #mobile-menu.open { display: flex; }
 
-    /* ── NAV ── */
-    nav {
-      position: sticky;
-      top: 0;
-      z-index: 100;
-      background: rgba(3,7,6,.82);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
-    }
-    nav .inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      height: 60px;
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 0 24px;
-    }
-    nav .logo {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 1.1rem;
-      color: var(--text);
-    }
-    nav .logo svg { width: 32px; height: 32px; flex-shrink: 0; }
-    nav ul {
-      display: flex;
-      gap: 28px;
-      list-style: none;
-    }
-    nav ul a {
-      color: var(--muted);
-      font-size: .9rem;
-      transition: color .2s;
-    }
-    nav ul a:hover { color: var(--green-bright); text-decoration: none; }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 8px 18px;
-      border-radius: 6px;
-      font-size: .875rem;
-      font-weight: 600;
-      transition: all .2s;
-      cursor: pointer;
-      border: none;
-    }
-    .btn-primary {
-      background: var(--green);
-      color: #021005;
-    }
-    .btn-primary:hover { background: var(--green-bright); text-decoration: none; }
-    .btn-outline {
-      background: transparent;
-      color: var(--green-bright);
-      border: 1px solid var(--green);
-    }
-    .btn-outline:hover { background: rgba(34,197,94,.1); text-decoration: none; }
+    spline-viewer { width: 100%; height: 100%; display: block; }
 
-    /* ── HERO ── */
-    .hero {
-      padding: 120px 0 80px;
-      text-align: center;
-    }
-    .hero-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(34,197,94,.08);
-      border: 1px solid rgba(34,197,94,.3);
-      border-radius: 999px;
-      padding: 4px 14px;
-      font-size: .8rem;
-      color: var(--green-bright);
-      margin-bottom: 28px;
-    }
-    .hero-badge span { width: 6px; height: 6px; background: var(--green); border-radius: 50%; display: inline-block; animation: pulse 2s infinite; }
-    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.5)} }
-    .hero h1 {
-      font-size: clamp(2.2rem, 5vw, 4rem);
-      font-weight: 800;
-      line-height: 1.15;
-      letter-spacing: -.02em;
-      margin-bottom: 20px;
-    }
-    .hero h1 em {
-      font-style: normal;
-      color: var(--green-bright);
-    }
-    .hero p.lead {
-      font-size: clamp(1rem, 2vw, 1.2rem);
-      color: var(--muted);
-      max-width: 620px;
-      margin: 0 auto 36px;
-    }
-    .hero-cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 60px; }
-
-    /* install block */
-    .install-block {
-      display: inline-flex;
-      align-items: center;
-      gap: 12px;
-      background: var(--bg2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px 20px;
-      font-family: var(--font-mono);
-      font-size: .95rem;
-      color: var(--green-bright);
-    }
-    .install-block .prompt { color: var(--muted); user-select: none; }
-    .copy-btn {
-      background: none;
-      border: none;
-      color: var(--muted);
-      cursor: pointer;
-      padding: 2px 6px;
-      border-radius: 4px;
-      transition: color .2s;
-      font-size: .8rem;
-    }
-    .copy-btn:hover { color: var(--green-bright); }
-
-    /* ── OUTPUT DEMO ── */
-    .output-demo {
-      display: flex;
-      gap: 16px;
-      justify-content: center;
-      flex-wrap: wrap;
-      margin-top: 40px;
-    }
-    .output-card {
-      background: var(--bg2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px 20px;
-      min-width: 200px;
-      text-align: left;
-    }
-    .output-card .fname {
-      font-family: var(--font-mono);
-      font-size: .8rem;
-      color: var(--green-bright);
-      margin-bottom: 4px;
-    }
-    .output-card .fdesc { font-size: .82rem; color: var(--muted); }
-
-    /* ── SECTION BASE ── */
-    section { padding: 80px 0; }
-    .section-label {
-      font-size: .75rem;
-      font-weight: 700;
-      letter-spacing: .12em;
-      text-transform: uppercase;
-      color: var(--green);
-      margin-bottom: 12px;
-    }
-    h2 {
-      font-size: clamp(1.6rem, 3vw, 2.4rem);
-      font-weight: 800;
-      letter-spacing: -.02em;
-      margin-bottom: 16px;
-    }
-    .section-sub {
-      color: var(--muted);
-      font-size: 1.05rem;
-      max-width: 560px;
-    }
-    .sep { border: none; border-top: 1px solid var(--border); }
-
-    /* ── HOW IT WORKS ── */
-    .steps {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 24px;
-      margin-top: 48px;
-    }
-    .step {
-      background: var(--bg2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 28px 24px;
-      position: relative;
-      overflow: hidden;
-    }
-    .step::before {
-      content: attr(data-n);
-      position: absolute;
-      top: -10px;
-      right: 14px;
-      font-size: 4rem;
-      font-weight: 900;
-      color: rgba(34,197,94,.06);
-      pointer-events: none;
-      line-height: 1;
-    }
-    .step-icon { font-size: 1.6rem; margin-bottom: 14px; }
-    .step h3 { font-size: 1rem; font-weight: 700; margin-bottom: 8px; }
-    .step p { font-size: .88rem; color: var(--muted); }
-    .step code {
-      font-family: var(--font-mono);
-      font-size: .82rem;
-      background: rgba(34,197,94,.08);
-      color: var(--green-bright);
-      padding: 1px 6px;
-      border-radius: 4px;
-    }
-
-    /* ── FEATURES ── */
-    .features {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 24px;
-      margin-top: 48px;
-    }
-    .feature {
-      background: var(--bg2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 28px 24px;
-      transition: border-color .2s, background .2s;
-    }
-    .feature:hover { border-color: rgba(34,197,94,.45); background: var(--bg3); }
-    .feature-icon {
-      width: 44px; height: 44px;
-      background: rgba(34,197,94,.1);
-      border-radius: 10px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 1.3rem;
-      margin-bottom: 16px;
-    }
-    .feature h3 { font-size: 1rem; font-weight: 700; margin-bottom: 8px; }
-    .feature p { font-size: .88rem; color: var(--muted); }
-
-    /* ── PLATFORMS ── */
-    .platforms-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 40px;
-    }
-    .platform-chip {
-      background: var(--bg2);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 6px 14px;
-      font-size: .82rem;
-      color: var(--text);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .platform-chip .dot { width: 6px; height: 6px; background: var(--green); border-radius: 50%; flex-shrink: 0; }
-
-    /* ── FILE TYPES ── */
-    .filetypes {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 16px;
-      margin-top: 40px;
-    }
-    .filetype-group {
-      background: var(--bg2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 18px 20px;
-    }
-    .filetype-group .group-label {
-      font-size: .75rem;
-      font-weight: 700;
-      letter-spacing: .08em;
-      text-transform: uppercase;
-      color: var(--green);
-      margin-bottom: 10px;
-    }
-    .filetype-group .exts {
-      font-family: var(--font-mono);
-      font-size: .78rem;
-      color: var(--muted);
-      line-height: 1.8;
-    }
-
-    /* ── TERMINAL ── */
-    .terminal {
-      background: #050d08;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-      margin-top: 40px;
-    }
-    .terminal-bar {
-      background: var(--bg2);
-      padding: 10px 16px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      border-bottom: 1px solid var(--border);
-    }
-    .dot-r { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
-    .dot-y { width: 12px; height: 12px; border-radius: 50%; background: #febc2e; }
-    .dot-g { width: 12px; height: 12px; border-radius: 50%; background: #28c840; }
-    .terminal-title { flex: 1; text-align: center; font-size: .78rem; color: var(--muted); }
-    .terminal pre {
-      padding: 24px 28px;
-      font-family: var(--font-mono);
-      font-size: .84rem;
-      line-height: 1.75;
-      white-space: pre-wrap;
-      overflow-x: auto;
-    }
-    .t-cmd  { color: var(--green-bright); }
-    .t-out  { color: #6b9b7a; }
-    .t-hi   { color: #f59e0b; }
-    .t-dim  { color: #3a5040; }
-
-    /* ── QUERIES ── */
-    .queries {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 16px;
-      margin-top: 40px;
-    }
-    .query-card {
-      background: var(--bg2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 18px 20px;
-    }
-    .query-card .q {
-      font-family: var(--font-mono);
-      font-size: .82rem;
-      color: var(--green-bright);
-      margin-bottom: 8px;
-    }
-    .query-card .a { font-size: .85rem; color: var(--muted); }
-
-    /* ── CTA BAND ── */
-    .cta-band {
-      background: linear-gradient(135deg, #061209, #0a1e10);
-      border: 1px solid rgba(34,197,94,.25);
-      border-radius: 16px;
-      padding: 64px 40px;
-      text-align: center;
-      margin: 0 0 80px;
-    }
-    .cta-band h2 { margin-bottom: 12px; }
-    .cta-band p { color: var(--muted); margin-bottom: 32px; }
-    .cta-band .cta-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-
-    /* ── FOOTER ── */
-    footer {
-      border-top: 1px solid var(--border);
-      padding: 32px 24px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 16px;
-      align-items: center;
-      justify-content: space-between;
-      font-size: .82rem;
-      color: var(--muted);
-      max-width: 1120px;
-      margin: 0 auto;
-    }
-    footer a { color: var(--muted); }
-    footer a:hover { color: var(--green-bright); }
-
-    /* ── RESPONSIVE ── */
-    @media (max-width: 640px) {
-      nav ul { display: none; }
-      .hero { padding: 80px 0 60px; }
-    }
+    /* hide spline watermark if present */
+    spline-viewer::part(logo) { display: none; }
   </style>
 </head>
-<body>
-
-<!-- animated graph background -->
-<canvas id="graph-bg"></canvas>
+<body class="min-h-screen">
 
 <!-- ── NAV ── -->
-<nav>
-  <div class="inner">
-    <a class="logo" href="#" style="text-decoration:none">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-label="Graphify">
-        <defs><style>
-          .e{stroke:#22c55e;stroke-width:1.1;stroke-linecap:round;opacity:.55;fill:none}
-          .eh{stroke:#4ade80;stroke-width:1.2;stroke-linecap:round;opacity:.9;fill:none}
-          .n{fill:#040806;stroke:#22c55e;stroke-width:1.3}
-          .nh{fill:#0a1410;stroke:#4ade80;stroke-width:1.6}
-          .na{fill:#040806;stroke:#f59e0b;stroke-width:1.3}
-        </style></defs>
+<nav class="sticky top-0 z-50 border-b" style="background:rgba(3,7,6,.85);backdrop-filter:blur(12px);border-color:var(--border)">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+
+    <!-- Logo -->
+    <a href="#" class="flex items-center gap-2 font-bold no-underline" style="color:var(--text)">
+      <svg class="w-7 h-7 shrink-0" viewBox="0 0 48 48">
         <circle cx="24" cy="24" r="11" fill="none" stroke="#22c55e" stroke-width=".4" opacity=".18"/>
-        <line class="eh" x1="24" y1="24" x2="10" y2="11"/>
-        <line class="eh" x1="24" y1="24" x2="39" y2="14"/>
-        <line class="eh" x1="24" y1="24" x2="38" y2="36"/>
-        <line class="eh" x1="24" y1="24" x2="11" y2="37"/>
-        <line class="e" x1="10" y1="11" x2="39" y2="14"/>
-        <line class="e" x1="39" y1="14" x2="38" y2="36"/>
-        <line class="e" x1="38" y1="36" x2="11" y2="37"/>
-        <line class="e" x1="11" y1="37" x2="10" y2="11"/>
-        <circle class="n" cx="10" cy="11" r="2.6"/><circle cx="10" cy="11" r="1.1" fill="#22c55e"/>
-        <circle class="n" cx="39" cy="14" r="2.6"/><circle cx="39" cy="14" r="1.1" fill="#22c55e"/>
-        <circle class="na" cx="38" cy="36" r="2.8"/><circle cx="38" cy="36" r="1.25" fill="#f59e0b"/>
-        <circle class="n" cx="11" cy="37" r="2.6"/><circle cx="11" cy="37" r="1.1" fill="#22c55e"/>
-        <circle class="nh" cx="24" cy="24" r="4.4"/><circle cx="24" cy="24" r="1.8" fill="#4ade80"/>
+        <line stroke="#4ade80" stroke-width="1.2" stroke-linecap="round" opacity=".9" x1="24" y1="24" x2="10" y2="11"/>
+        <line stroke="#4ade80" stroke-width="1.2" stroke-linecap="round" opacity=".9" x1="24" y1="24" x2="39" y2="14"/>
+        <line stroke="#4ade80" stroke-width="1.2" stroke-linecap="round" opacity=".9" x1="24" y1="24" x2="38" y2="36"/>
+        <line stroke="#4ade80" stroke-width="1.2" stroke-linecap="round" opacity=".9" x1="24" y1="24" x2="11" y2="37"/>
+        <line stroke="#22c55e" stroke-width="1.1" stroke-linecap="round" opacity=".55" fill="none" x1="10" y1="11" x2="39" y2="14"/>
+        <line stroke="#22c55e" stroke-width="1.1" stroke-linecap="round" opacity=".55" fill="none" x1="38" y1="36" x2="11" y2="37"/>
+        <circle fill="#040806" stroke="#22c55e" stroke-width="1.3" cx="10" cy="11" r="2.6"/>
+        <circle fill="#22c55e" cx="10" cy="11" r="1.1"/>
+        <circle fill="#040806" stroke="#22c55e" stroke-width="1.3" cx="39" cy="14" r="2.6"/>
+        <circle fill="#22c55e" cx="39" cy="14" r="1.1"/>
+        <circle fill="#040806" stroke="#f59e0b" stroke-width="1.3" cx="38" cy="36" r="2.8"/>
+        <circle fill="#f59e0b" cx="38" cy="36" r="1.25"/>
+        <circle fill="#040806" stroke="#22c55e" stroke-width="1.3" cx="11" cy="37" r="2.6"/>
+        <circle fill="#22c55e" cx="11" cy="37" r="1.1"/>
+        <circle fill="#0a1410" stroke="#4ade80" stroke-width="1.6" cx="24" cy="24" r="4.4"/>
+        <circle fill="#4ade80" cx="24" cy="24" r="1.8"/>
       </svg>
-      Graphify
+      <span>Graphify</span>
     </a>
-    <ul>
-      <li><a href="#how-it-works">How it works</a></li>
-      <li><a href="#features">Features</a></li>
-      <li><a href="#platforms">Platforms</a></li>
-      <li><a href="#file-types">File types</a></li>
+
+    <!-- Desktop links -->
+    <ul class="hidden md:flex gap-6 list-none text-sm" style="color:var(--muted)">
+      <li><a href="#features"  class="hover:text-emerald-400 transition-colors no-underline" style="color:inherit">Features</a></li>
+      <li><a href="#platforms" class="hover:text-emerald-400 transition-colors no-underline" style="color:inherit">Platforms</a></li>
+      <li><a href="#install"   class="hover:text-emerald-400 transition-colors no-underline" style="color:inherit">Install</a></li>
     </ul>
-    <a class="btn btn-primary" href="https://pypi.org/project/graphifyy/">Install</a>
+
+    <div class="flex items-center gap-2">
+      <a href="https://pypi.org/project/graphifyy/" class="flex items-center gap-1.5 text-sm font-semibold px-3 py-1.5 rounded-md transition-colors no-underline" style="background:#22c55e;color:#021005">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
+        <span class="hidden sm:inline">Install</span>
+      </a>
+      <!-- Hamburger -->
+      <button onclick="toggleMenu()" class="md:hidden p-1 rounded" style="color:var(--muted)" aria-label="Menu">
+        <svg id="icon-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></svg>
+        <svg id="icon-x" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile drawer -->
+  <div id="mobile-menu" class="md:hidden flex-col gap-4 px-4 py-4 border-t" style="border-color:var(--border);background:rgba(3,7,6,.95)">
+    <a href="#features"  onclick="toggleMenu()" class="text-sm no-underline" style="color:var(--muted)">Features</a>
+    <a href="#platforms" onclick="toggleMenu()" class="text-sm no-underline" style="color:var(--muted)">Platforms</a>
+    <a href="#install"   onclick="toggleMenu()" class="text-sm no-underline" style="color:var(--muted)">Install</a>
   </div>
 </nav>
 
 <!-- ── HERO ── -->
-<section class="hero">
-  <div class="container">
-    <div class="hero-badge">
-      <span></span> Now supports 20+ AI coding assistants
-    </div>
+<section class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-16 pb-6">
+  <!-- Card -->
+  <div class="rounded-xl border overflow-hidden relative" style="background:rgba(0,0,0,.97);border-color:var(--border)">
 
-    <h1>Your codebase,<br/>mapped as a <em>knowledge graph</em></h1>
+    <!-- Spotlight SVG -->
+    <svg class="spotlight-svg pointer-events-none absolute z-10 h-[169%] w-[138%] lg:w-[84%] -top-40 left-0 md:left-60 md:-top-20"
+         xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3787 2842" fill="none">
+      <g filter="url(#sp)">
+        <ellipse cx="1924.71" cy="273.501" rx="1924.71" ry="273.501"
+          transform="matrix(-0.822377 -0.568943 -0.568943 0.822377 3631.88 2291.09)"
+          fill="white" fill-opacity="0.21"/>
+      </g>
+      <defs>
+        <filter id="sp" x="0.86" y="0.84" width="3785.16" height="2840.26"
+          filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+          <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+          <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+          <feGaussianBlur stdDeviation="151" result="blur"/>
+        </filter>
+      </defs>
+    </svg>
 
-    <p class="lead">
-      Type <code style="font-family:var(--font-mono);color:var(--green-bright)">/graphify .</code>
-      in your AI assistant and it maps every file — code, docs, PDFs, images, videos — into
-      a queryable knowledge graph in seconds.
-    </p>
+    <!-- Content: stack on mobile, row on md+ -->
+    <div class="flex flex-col md:flex-row" style="min-height:420px">
 
-    <div class="hero-cta">
-      <a class="btn btn-primary" href="https://pypi.org/project/graphifyy/">
-        ↓ Install
-      </a>
-      <a class="btn btn-outline" href="https://github.com/safishamsi/graphify">
-        GitHub
-      </a>
-    </div>
+      <!-- Left -->
+      <div class="flex-1 p-6 sm:p-10 relative z-20 flex flex-col justify-center">
+        <!-- Badge -->
+        <span class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold mb-5 w-fit" style="border-color:rgba(34,197,94,.3);background:rgba(34,197,94,.1);color:#4ade80">
+          <span class="w-1.5 h-1.5 rounded-full animate-pulse" style="background:#4ade80"></span>
+          20+ AI coding assistants
+        </span>
 
-    <div class="install-block">
-      <span class="prompt">$</span>
-      <span id="install-cmd">uv tool install graphifyy</span>
-      <button class="copy-btn" onclick="copy('uv tool install graphifyy',this)" title="Copy">⎘ copy</button>
-    </div>
+        <h1 class="font-bold leading-tight" style="font-size:clamp(1.8rem,5vw,3rem);background:linear-gradient(to bottom,#fafafa,#a3a3a3);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">
+          Your codebase,<br>mapped as a<br>knowledge graph
+        </h1>
 
-    <div class="output-demo">
-      <div class="output-card">
-        <div class="fname">graph.html</div>
-        <div class="fdesc">Interactive node graph — click, filter, search</div>
+        <p class="mt-4 text-sm leading-relaxed max-w-sm" style="color:#a3a3a3">
+          Type <code class="font-mono px-1.5 py-0.5 rounded text-xs" style="color:#4ade80;background:rgba(34,197,94,.1)">/graphify .</code>
+          in your AI assistant. Get a queryable knowledge graph of your entire project in seconds.
+        </p>
+
+        <div class="mt-6 flex gap-3 flex-wrap">
+          <a href="https://pypi.org/project/graphifyy/"
+             class="inline-flex items-center gap-2 font-semibold px-4 py-2.5 rounded-lg transition-colors text-sm no-underline"
+             style="background:#22c55e;color:#021005">
+            ↓ Install free
+          </a>
+          <a href="https://github.com/safishamsi/graphify"
+             class="inline-flex items-center gap-2 font-semibold px-4 py-2.5 rounded-lg transition-colors text-sm no-underline border"
+             style="border-color:rgba(34,197,94,.4);color:#4ade80">
+            GitHub
+          </a>
+        </div>
       </div>
-      <div class="output-card">
-        <div class="fname">GRAPH_REPORT.md</div>
-        <div class="fdesc">God nodes, surprising connections, suggested questions</div>
-      </div>
-      <div class="output-card">
-        <div class="fname">graph.json</div>
-        <div class="fdesc">Full graph — query anytime without re-reading files</div>
+
+      <!-- Right: 3D Spline -->
+      <div class="flex-1 relative" style="min-height:280px">
+        <!-- Loader shown until spline loads -->
+        <div id="spline-loader" class="absolute inset-0 flex items-center justify-center z-10">
+          <span class="loader"></span>
+        </div>
+        <spline-viewer
+          url="https://prod.spline.design/kZDDjO5HuC9GJUM2/scene.splinecode"
+          style="width:100%;height:100%;min-height:280px"
+          onload="document.getElementById('spline-loader').style.display='none'"
+        ></spline-viewer>
       </div>
     </div>
   </div>
 </section>
 
-<hr class="sep" />
+<!-- ── INSTALL ── -->
+<section id="install" class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pb-12">
+  <div class="flex items-center gap-2 rounded-xl border px-4 py-3 font-mono text-xs sm:text-sm w-fit mx-auto max-w-full overflow-x-auto" style="background:var(--bg2);border-color:var(--border)">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+    <span style="color:var(--muted)">$</span>
+    <span style="color:#4ade80;white-space:nowrap" id="cmd">uv tool install graphifyy</span>
+    <button onclick="copyCmd()" class="px-1 rounded transition-colors" style="color:var(--muted)" title="Copy">
+      <svg id="copy-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+      <svg id="check-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polyline points="20 6 9 17 4 12"/></svg>
+    </button>
+  </div>
 
-<!-- ── HOW IT WORKS ── -->
-<section id="how-it-works">
-  <div class="container">
-    <div class="section-label">How it works</div>
-    <h2>Three commands. Zero friction.</h2>
-    <p class="section-sub">From install to queryable knowledge graph in under five minutes.</p>
-
-    <div class="steps">
-      <div class="step" data-n="1">
-        <div class="step-icon">📦</div>
-        <h3>Install the package</h3>
-        <p><code>uv tool install graphifyy</code> — puts <code>graphify</code> on PATH automatically.</p>
-      </div>
-      <div class="step" data-n="2">
-        <div class="step-icon">🔌</div>
-        <h3>Register the skill</h3>
-        <p>Run <code>graphify install</code> once to wire it into your AI assistant of choice.</p>
-      </div>
-      <div class="step" data-n="3">
-        <div class="step-icon">🗺️</div>
-        <h3>Map your project</h3>
-        <p>Type <code>/graphify .</code> in your assistant. Get a graph, a report, and a JSON file.</p>
-      </div>
-      <div class="step" data-n="4">
-        <div class="step-icon">🔍</div>
-        <h3>Query in natural language</h3>
-        <p><code>/graphify query "what connects auth to the DB?"</code> — instant answers, no grepping.</p>
-      </div>
+  <div class="flex flex-wrap justify-center gap-3 mt-5">
+    <div class="rounded-xl border px-4 py-3 w-full sm:w-56" style="background:var(--bg2);border-color:var(--border)">
+      <div class="font-mono text-xs mb-1" style="color:#4ade80">graph.html</div>
+      <div class="text-xs" style="color:var(--muted)">Interactive node graph — click, filter, search</div>
     </div>
-
-    <!-- terminal demo -->
-    <div class="terminal">
-      <div class="terminal-bar">
-        <span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span>
-        <span class="terminal-title">graphify — your-project</span>
-      </div>
-      <pre><span class="t-dim">$</span> <span class="t-cmd">/graphify .</span>
-
-<span class="t-out">  Extracting  439 files …</span>
-<span class="t-out">  Building graph  (nodes: 1 247, edges: 4 831) …</span>
-<span class="t-out">  Clustering  12 communities …</span>
-<span class="t-out">  Rendering HTML …</span>
-
-<span class="t-hi">  ✓ graphify-out/graph.html</span>
-<span class="t-hi">  ✓ graphify-out/GRAPH_REPORT.md</span>
-<span class="t-hi">  ✓ graphify-out/graph.json</span>
-
-<span class="t-dim">$</span> <span class="t-cmd">/graphify query "what connects the auth service to the database layer?"</span>
-
-<span class="t-out">  Shortest path: AuthService → TokenStore → DatabasePool</span>
-<span class="t-out">  via: session_id (EXTRACTED), pool_acquire (INFERRED)</span></pre>
+    <div class="rounded-xl border px-4 py-3 w-full sm:w-56" style="background:var(--bg2);border-color:var(--border)">
+      <div class="font-mono text-xs mb-1" style="color:#4ade80">GRAPH_REPORT.md</div>
+      <div class="text-xs" style="color:var(--muted)">God nodes, connections, suggested questions</div>
+    </div>
+    <div class="rounded-xl border px-4 py-3 w-full sm:w-56" style="background:var(--bg2);border-color:var(--border)">
+      <div class="font-mono text-xs mb-1" style="color:#4ade80">graph.json</div>
+      <div class="text-xs" style="color:var(--muted)">Full graph — query without re-reading files</div>
     </div>
   </div>
 </section>
-
-<hr class="sep" />
 
 <!-- ── FEATURES ── -->
-<section id="features">
-  <div class="container">
-    <div class="section-label">Features</div>
-    <h2>Everything you need to understand a codebase</h2>
-    <p class="section-sub">Built for large, messy, real-world repositories — not toy examples.</p>
+<section id="features" class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pb-16">
+  <p class="text-xs font-bold tracking-widest uppercase mb-2" style="color:#22c55e">Features</p>
+  <h2 class="text-2xl sm:text-3xl font-bold mb-3" style="color:var(--text)">Everything you need to understand a codebase</h2>
+  <p class="text-sm mb-8 max-w-xl" style="color:var(--muted)">Built for large, messy, real-world repositories — not toy examples.</p>
 
-    <div class="features">
-      <div class="feature">
-        <div class="feature-icon">🕸️</div>
-        <h3>God Nodes</h3>
-        <p>Surfaces the most-connected concepts in your project. Everything flows through these — find them in seconds.</p>
-      </div>
-      <div class="feature">
-        <div class="feature-icon">🔗</div>
-        <h3>Surprising Connections</h3>
-        <p>Links between things that live in different files or modules — ranked by how unexpected they are.</p>
-      </div>
-      <div class="feature">
-        <div class="feature-icon">💬</div>
-        <h3>The "Why" Layer</h3>
-        <p><code># NOTE:</code>, <code># WHY:</code>, <code># HACK:</code> and docstrings become first-class graph nodes linked to the code they explain.</p>
-      </div>
-      <div class="feature">
-        <div class="feature-icon">✅</div>
-        <h3>Confidence Tags</h3>
-        <p>Every relationship is marked <strong>EXTRACTED</strong>, <strong>INFERRED</strong>, or <strong>AMBIGUOUS</strong>. You always know what was found vs. guessed.</p>
-      </div>
-      <div class="feature">
-        <div class="feature-icon">🔄</div>
-        <h3>Incremental Updates</h3>
-        <p>Re-extract only changed files with <code>--update</code>. Hook into git commits for automatic rebuilds.</p>
-      </div>
-      <div class="feature">
-        <div class="feature-icon">🌐</div>
-        <h3>Interactive HTML Graph</h3>
-        <p>Open <code>graph.html</code> in any browser. Click nodes, follow edges, filter by community, search by name.</p>
-      </div>
-      <div class="feature">
-        <div class="feature-icon">🔀</div>
-        <h3>Multi-graph Merge</h3>
-        <p>Combine graphs from multiple repos into one: <code>graphify merge-graphs a.json b.json</code></p>
-      </div>
-      <div class="feature">
-        <div class="feature-icon">🧩</div>
-        <h3>MCP Server</h3>
-        <p>Expose your graph as an MCP stdio server so any MCP-aware client can query it directly.</p>
-      </div>
-      <div class="feature">
-        <div class="feature-icon">📊</div>
-        <h3>Call-flow Architecture</h3>
-        <p>Export readable architecture pages with Mermaid call-flow diagrams: <code>graphify export callflow-html</code></p>
-      </div>
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div class="rounded-xl border p-5" style="background:var(--bg2);border-color:var(--border)">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center mb-3" style="background:rgba(34,197,94,.1)">🕸️</div>
+      <h3 class="font-semibold text-sm mb-1.5" style="color:var(--text)">God Nodes</h3>
+      <p class="text-xs leading-relaxed" style="color:var(--muted)">Surfaces the most-connected concepts. Everything flows through these — found in seconds.</p>
+    </div>
+    <div class="rounded-xl border p-5" style="background:var(--bg2);border-color:var(--border)">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center mb-3" style="background:rgba(34,197,94,.1)">🔗</div>
+      <h3 class="font-semibold text-sm mb-1.5" style="color:var(--text)">Surprising Connections</h3>
+      <p class="text-xs leading-relaxed" style="color:var(--muted)">Links across files and modules, ranked by how unexpected they are.</p>
+    </div>
+    <div class="rounded-xl border p-5" style="background:var(--bg2);border-color:var(--border)">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center mb-3" style="background:rgba(34,197,94,.1)">💬</div>
+      <h3 class="font-semibold text-sm mb-1.5" style="color:var(--text)">The "Why" Layer</h3>
+      <p class="text-xs leading-relaxed" style="color:var(--muted)"># NOTE:, # WHY:, # HACK: and docstrings become first-class graph nodes.</p>
+    </div>
+    <div class="rounded-xl border p-5" style="background:var(--bg2);border-color:var(--border)">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center mb-3" style="background:rgba(34,197,94,.1)">✅</div>
+      <h3 class="font-semibold text-sm mb-1.5" style="color:var(--text)">Confidence Tags</h3>
+      <p class="text-xs leading-relaxed" style="color:var(--muted)">Every edge marked EXTRACTED, INFERRED, or AMBIGUOUS — no guessing what's real.</p>
+    </div>
+    <div class="rounded-xl border p-5" style="background:var(--bg2);border-color:var(--border)">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center mb-3" style="background:rgba(34,197,94,.1)">🔄</div>
+      <h3 class="font-semibold text-sm mb-1.5" style="color:var(--text)">Incremental Updates</h3>
+      <p class="text-xs leading-relaxed" style="color:var(--muted)">Re-extract only changed files with --update. Hook into git for automatic rebuilds.</p>
+    </div>
+    <div class="rounded-xl border p-5" style="background:var(--bg2);border-color:var(--border)">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center mb-3" style="background:rgba(34,197,94,.1)">🌐</div>
+      <h3 class="font-semibold text-sm mb-1.5" style="color:var(--text)">Interactive HTML Graph</h3>
+      <p class="text-xs leading-relaxed" style="color:var(--muted)">Open graph.html in any browser. Click, filter by community, search by name.</p>
+    </div>
+    <div class="rounded-xl border p-5" style="background:var(--bg2);border-color:var(--border)">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center mb-3" style="background:rgba(34,197,94,.1)">🔀</div>
+      <h3 class="font-semibold text-sm mb-1.5" style="color:var(--text)">Multi-graph Merge</h3>
+      <p class="text-xs leading-relaxed" style="color:var(--muted)">Combine graphs from multiple repos: graphify merge-graphs a.json b.json</p>
+    </div>
+    <div class="rounded-xl border p-5" style="background:var(--bg2);border-color:var(--border)">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center mb-3" style="background:rgba(34,197,94,.1)">🧩</div>
+      <h3 class="font-semibold text-sm mb-1.5" style="color:var(--text)">MCP Server</h3>
+      <p class="text-xs leading-relaxed" style="color:var(--muted)">Expose your graph as an MCP stdio server so any MCP-aware client can query it.</p>
+    </div>
+    <div class="rounded-xl border p-5" style="background:var(--bg2);border-color:var(--border)">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center mb-3" style="background:rgba(34,197,94,.1)">📊</div>
+      <h3 class="font-semibold text-sm mb-1.5" style="color:var(--text)">Call-flow Architecture</h3>
+      <p class="text-xs leading-relaxed" style="color:var(--muted)">Export Mermaid architecture pages: graphify export callflow-html</p>
     </div>
   </div>
 </section>
 
-<hr class="sep" />
-
-<!-- ── QUERIES ── -->
-<section>
-  <div class="container">
-    <div class="section-label">Natural language queries</div>
-    <h2>Ask questions, get graph-backed answers</h2>
-    <p class="section-sub">No more grepping through files. Query your codebase like a database.</p>
-
-    <div class="queries">
-      <div class="query-card">
-        <div class="q">/graphify query "what connects auth to the database?"</div>
-        <div class="a">Traces the shortest path between two concepts across your entire codebase.</div>
-      </div>
-      <div class="query-card">
-        <div class="q">/graphify path "UserService" "DatabasePool"</div>
-        <div class="a">Shows every route between two nodes, ranked by edge weight.</div>
-      </div>
-      <div class="query-card">
-        <div class="q">/graphify explain "RateLimiter"</div>
-        <div class="a">Returns everything the graph knows about a concept: edges, community, why-comments, confidence.</div>
-      </div>
-      <div class="query-card">
-        <div class="q">/graphify add https://arxiv.org/abs/1706.03762</div>
-        <div class="a">Fetches a paper or YouTube video, transcribes it, and merges it into your graph.</div>
-      </div>
+<!-- ── TERMINAL ── -->
+<section class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pb-16">
+  <div class="rounded-xl border overflow-hidden" style="background:#050d08;border-color:var(--border)">
+    <div class="flex items-center gap-2 px-4 py-2.5 border-b" style="background:var(--bg2);border-color:var(--border)">
+      <span class="w-2.5 h-2.5 rounded-full" style="background:#ff5f57"></span>
+      <span class="w-2.5 h-2.5 rounded-full" style="background:#febc2e"></span>
+      <span class="w-2.5 h-2.5 rounded-full" style="background:#28c840"></span>
+      <span class="flex-1 text-center text-xs" style="color:var(--muted)">graphify — your-project</span>
     </div>
+    <pre class="p-4 sm:p-6 font-mono text-xs sm:text-sm leading-6 overflow-x-auto" style="white-space:pre-wrap;word-break:break-word"><span style="color:#3a5040">$ </span><span style="color:#4ade80">/graphify .</span>
+
+<span style="color:#6b9b7a">  Extracting  439 files …
+  Building graph  (nodes: 1 247, edges: 4 831) …
+  Clustering  12 communities …
+
+</span><span style="color:#f59e0b">  ✓ graphify-out/graph.html
+  ✓ graphify-out/GRAPH_REPORT.md
+  ✓ graphify-out/graph.json
+
+</span><span style="color:#3a5040">$ </span><span style="color:#4ade80">/graphify query "auth → database?"</span>
+
+<span style="color:#6b9b7a">  Path: AuthService → TokenStore → DatabasePool
+  via: session_id (EXTRACTED), pool_acquire (INFERRED)</span></pre>
   </div>
 </section>
-
-<hr class="sep" />
 
 <!-- ── PLATFORMS ── -->
-<section id="platforms">
-  <div class="container">
-    <div class="section-label">Platforms</div>
-    <h2>Works in every AI coding assistant</h2>
-    <p class="section-sub">One install command per platform. Uninstall everything at once with <code style="font-family:var(--font-mono);color:var(--green-bright)">graphify uninstall</code>.</p>
-
-    <div class="platforms-grid">
-      <div class="platform-chip"><span class="dot"></span>Claude Code</div>
-      <div class="platform-chip"><span class="dot"></span>Cursor</div>
-      <div class="platform-chip"><span class="dot"></span>Codex</div>
-      <div class="platform-chip"><span class="dot"></span>OpenCode</div>
-      <div class="platform-chip"><span class="dot"></span>Kilo Code</div>
-      <div class="platform-chip"><span class="dot"></span>GitHub Copilot CLI</div>
-      <div class="platform-chip"><span class="dot"></span>VS Code Copilot Chat</div>
-      <div class="platform-chip"><span class="dot"></span>Aider</div>
-      <div class="platform-chip"><span class="dot"></span>Gemini CLI</div>
-      <div class="platform-chip"><span class="dot"></span>Amp</div>
-      <div class="platform-chip"><span class="dot"></span>Kiro IDE/CLI</div>
-      <div class="platform-chip"><span class="dot"></span>Factory Droid</div>
-      <div class="platform-chip"><span class="dot"></span>Trae</div>
-      <div class="platform-chip"><span class="dot"></span>OpenClaw</div>
-      <div class="platform-chip"><span class="dot"></span>Hermes</div>
-      <div class="platform-chip"><span class="dot"></span>Kimi Code</div>
-      <div class="platform-chip"><span class="dot"></span>Pi coding agent</div>
-      <div class="platform-chip"><span class="dot"></span>Devin CLI</div>
-      <div class="platform-chip"><span class="dot"></span>Google Antigravity</div>
-    </div>
+<section id="platforms" class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pb-16">
+  <p class="text-xs font-bold tracking-widest uppercase mb-2" style="color:#22c55e">Platforms</p>
+  <h2 class="text-2xl sm:text-3xl font-bold mb-3" style="color:var(--text)">Works in every AI coding assistant</h2>
+  <p class="text-sm mb-6" style="color:var(--muted)">One install command per platform.</p>
+  <div class="flex flex-wrap gap-2">
+    <span class="chip">Claude Code</span><span class="chip">Cursor</span><span class="chip">Codex</span>
+    <span class="chip">OpenCode</span><span class="chip">Kilo Code</span><span class="chip">GitHub Copilot CLI</span>
+    <span class="chip">VS Code Copilot</span><span class="chip">Aider</span><span class="chip">Gemini CLI</span>
+    <span class="chip">Amp</span><span class="chip">Kiro IDE/CLI</span><span class="chip">Factory Droid</span>
+    <span class="chip">Trae</span><span class="chip">OpenClaw</span><span class="chip">Hermes</span>
+    <span class="chip">Kimi Code</span><span class="chip">Pi coding agent</span><span class="chip">Devin CLI</span>
+    <span class="chip">Google Antigravity</span>
   </div>
 </section>
 
-<hr class="sep" />
-
-<!-- ── FILE TYPES ── -->
-<section id="file-types">
-  <div class="container">
-    <div class="section-label">File types</div>
-    <h2>Handles everything in your project</h2>
-    <p class="section-sub">Code is extracted locally with no API calls (AST via tree-sitter). Everything else goes through your assistant's model API.</p>
-
-    <div class="filetypes">
-      <div class="filetype-group">
-        <div class="group-label">Code — 33 languages</div>
-        <div class="exts">.py .ts .js .tsx .jsx .go .rs .java .c .cpp .rb .cs .kt .scala .php .swift .lua .zig .dart .vue .svelte .astro + more</div>
-      </div>
-      <div class="filetype-group">
-        <div class="group-label">Documents</div>
-        <div class="exts">.md .mdx .html .txt .rst .yaml .yml .pdf .docx .xlsx</div>
-      </div>
-      <div class="filetype-group">
-        <div class="group-label">Images</div>
-        <div class="exts">.png .jpg .webp .gif</div>
-      </div>
-      <div class="filetype-group">
-        <div class="group-label">Video / Audio</div>
-        <div class="exts">.mp4 .mov .mp3 .wav + YouTube URLs</div>
-      </div>
-      <div class="filetype-group">
-        <div class="group-label">MCP configs</div>
-        <div class="exts">.mcp.json mcp.json claude_desktop_config.json — extracts server nodes, env var requirements</div>
-      </div>
-      <div class="filetype-group">
-        <div class="group-label">Google Workspace</div>
-        <div class="exts">.gdoc .gsheet .gslides (opt-in, requires gws auth)</div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<hr class="sep" />
-
-<!-- ── CTA BAND ── -->
-<section>
-  <div class="container">
-    <div class="cta-band">
-      <div class="section-label">Get started</div>
-      <h2>Start mapping your codebase today</h2>
-      <p>Two commands. Your entire project as a knowledge graph.</p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="https://pypi.org/project/graphifyy/">↓ Install graphifyy</a>
-        <a class="btn btn-outline" href="https://github.com/safishamsi/graphify">View on GitHub</a>
-      </div>
+<!-- ── CTA ── -->
+<section class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pb-16">
+  <div class="rounded-xl border px-6 py-12 sm:p-16 text-center" style="background:linear-gradient(135deg,#061209,#0a1e10);border-color:rgba(34,197,94,.25)">
+    <p class="text-xs font-bold tracking-widest uppercase mb-3" style="color:#22c55e">Get started</p>
+    <h2 class="text-2xl sm:text-3xl font-bold mb-3" style="color:var(--text)">Start mapping your codebase today</h2>
+    <p class="text-sm mb-8" style="color:var(--muted)">Two commands. Your entire project as a knowledge graph.</p>
+    <div class="flex flex-col sm:flex-row gap-3 justify-center items-center">
+      <a href="https://pypi.org/project/graphifyy/"
+         class="inline-flex items-center gap-2 font-semibold px-6 py-3 rounded-lg transition-colors no-underline w-full sm:w-auto justify-center"
+         style="background:#22c55e;color:#021005">
+        ↓ Install graphifyy
+      </a>
+      <a href="https://github.com/safishamsi/graphify"
+         class="inline-flex items-center gap-2 font-semibold px-6 py-3 rounded-lg transition-colors no-underline border w-full sm:w-auto justify-center"
+         style="border-color:rgba(34,197,94,.4);color:#4ade80">
+        View on GitHub
+      </a>
     </div>
   </div>
 </section>
 
 <!-- ── FOOTER ── -->
-<footer>
-  <div>
-    © 2026 Graphify · <a href="https://graphifylabs.ai">graphifylabs.ai</a>
-  </div>
-  <div style="display:flex;gap:20px">
-    <a href="https://github.com/safishamsi/graphify">GitHub</a>
-    <a href="https://pypi.org/project/graphifyy/">PyPI</a>
-    <a href="https://x.com/graphifyy">X / Twitter</a>
-    <a href="https://www.linkedin.com/in/safi-shamsi">LinkedIn</a>
+<footer class="relative z-10 border-t max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row gap-4 items-center justify-between text-xs" style="border-color:var(--border);color:var(--muted)">
+  <div>© 2026 Graphify · graphifylabs.ai</div>
+  <div class="flex gap-4 flex-wrap justify-center">
+    <a href="https://github.com/safishamsi/graphify" class="no-underline hover:opacity-80" style="color:inherit">GitHub</a>
+    <a href="https://pypi.org/project/graphifyy/" class="no-underline hover:opacity-80" style="color:inherit">PyPI</a>
+    <a href="https://x.com/graphifyy" class="no-underline hover:opacity-80" style="color:inherit">X / Twitter</a>
+    <a href="https://www.linkedin.com/in/safi-shamsi" class="no-underline hover:opacity-80" style="color:inherit">LinkedIn</a>
   </div>
 </footer>
 
+<style>
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: .75rem;
+    color: var(--text);
+    background: var(--bg2);
+  }
+  .chip::before {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #22c55e;
+    flex-shrink: 0;
+  }
+</style>
+
 <script>
-  /* ── copy helper ── */
-  function copy(text, btn) {
-    navigator.clipboard.writeText(text).then(() => {
-      const orig = btn.textContent;
-      btn.textContent = '✓ copied';
-      setTimeout(() => btn.textContent = orig, 1800);
-    });
+  function toggleMenu() {
+    const m = document.getElementById('mobile-menu')
+    const mi = document.getElementById('icon-menu')
+    const xi = document.getElementById('icon-x')
+    const open = m.classList.toggle('open')
+    mi.style.display = open ? 'none' : 'block'
+    xi.style.display = open ? 'block' : 'none'
   }
 
-  /* ── animated graph canvas ── */
-  (function () {
-    const canvas = document.getElementById('graph-bg');
-    const ctx = canvas.getContext('2d');
-    let W, H, nodes, edges;
-    const NODE_COUNT = 38;
-    const GREEN = '#22c55e';
-    const AMBER = '#f59e0b';
-
-    function resize() {
-      W = canvas.width  = window.innerWidth;
-      H = canvas.height = window.innerHeight;
-    }
-
-    function mkNodes() {
-      nodes = Array.from({ length: NODE_COUNT }, (_, i) => ({
-        x: Math.random() * W,
-        y: Math.random() * H,
-        vx: (Math.random() - .5) * .28,
-        vy: (Math.random() - .5) * .28,
-        r: Math.random() < .12 ? 5 : Math.random() < .3 ? 3 : 2,
-        color: Math.random() < .1 ? AMBER : GREEN,
-        hub: Math.random() < .12,
-      }));
-
-      // connect nearby nodes
-      edges = [];
-      for (let i = 0; i < nodes.length; i++) {
-        for (let j = i + 1; j < nodes.length; j++) {
-          const dx = nodes[i].x - nodes[j].x;
-          const dy = nodes[i].y - nodes[j].y;
-          if (Math.hypot(dx, dy) < 220) edges.push([i, j]);
-        }
-      }
-    }
-
-    function tick() {
-      ctx.clearRect(0, 0, W, H);
-
-      // edges
-      for (const [a, b] of edges) {
-        const na = nodes[a], nb = nodes[b];
-        const d = Math.hypot(na.x - nb.x, na.y - nb.y);
-        const alpha = Math.max(0, 1 - d / 220) * .18;
-        ctx.beginPath();
-        ctx.strokeStyle = `rgba(34,197,94,${alpha})`;
-        ctx.lineWidth = .8;
-        ctx.moveTo(na.x, na.y);
-        ctx.lineTo(nb.x, nb.y);
-        ctx.stroke();
-      }
-
-      // nodes
-      for (const n of nodes) {
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
-        ctx.fillStyle = n.color;
-        ctx.globalAlpha = n.hub ? .8 : .5;
-        ctx.fill();
-        ctx.globalAlpha = 1;
-
-        n.x += n.vx;
-        n.y += n.vy;
-        if (n.x < 0 || n.x > W) n.vx *= -1;
-        if (n.y < 0 || n.y > H) n.vy *= -1;
-      }
-
-      // rebuild edges periodically (cheap enough at 38 nodes)
-      edges = [];
-      for (let i = 0; i < nodes.length; i++) {
-        for (let j = i + 1; j < nodes.length; j++) {
-          const dx = nodes[i].x - nodes[j].x;
-          const dy = nodes[i].y - nodes[j].y;
-          if (Math.hypot(dx, dy) < 220) edges.push([i, j]);
-        }
-      }
-
-      requestAnimationFrame(tick);
-    }
-
-    resize();
-    mkNodes();
-    tick();
-    window.addEventListener('resize', () => { resize(); mkNodes(); });
-  })();
+  function copyCmd() {
+    const text = document.getElementById('cmd').textContent
+    navigator.clipboard.writeText(text).then(() => {
+      document.getElementById('copy-icon').style.display = 'none'
+      document.getElementById('check-icon').style.display = 'block'
+      setTimeout(() => {
+        document.getElementById('copy-icon').style.display = 'block'
+        document.getElementById('check-icon').style.display = 'none'
+      }, 1800)
+    })
+  }
 </script>
+
 </body>
 </html>

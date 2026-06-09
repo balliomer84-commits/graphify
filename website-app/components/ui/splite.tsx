@@ -1,8 +1,6 @@
 'use client'
 
-import { Suspense, lazy } from 'react'
-
-const Spline = lazy(() => import('@splinetool/react-spline'))
+import { useEffect, useRef } from 'react'
 
 interface SplineSceneProps {
   scene: string
@@ -10,15 +8,31 @@ interface SplineSceneProps {
 }
 
 export function SplineScene({ scene, className }: SplineSceneProps) {
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    // Load the Spline viewer web component once
+    if (!document.querySelector('script[data-spline-viewer]')) {
+      const s = document.createElement('script')
+      s.type = 'module'
+      s.src = 'https://unpkg.com/@splinetool/viewer@1.9.82/build/spline-viewer.js'
+      s.dataset.splineViewer = '1'
+      document.head.appendChild(s)
+    }
+
+    if (ref.current && !ref.current.querySelector('spline-viewer')) {
+      const viewer = document.createElement('spline-viewer') as HTMLElement & { url: string }
+      viewer.setAttribute('url', scene)
+      viewer.style.cssText = 'width:100%;height:100%;display:block;'
+      ref.current.appendChild(viewer)
+    }
+  }, [scene])
+
   return (
-    <Suspense
-      fallback={
-        <div className="w-full h-full flex items-center justify-center">
-          <span className="loader" />
-        </div>
-      }
-    >
-      <Spline scene={scene} className={className} />
-    </Suspense>
+    <div
+      ref={ref}
+      className={className}
+      style={{ minHeight: '280px' }}
+    />
   )
 }
