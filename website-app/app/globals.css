@@ -61,6 +61,18 @@ body {
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
   overflow-x: hidden;
+  /* smoother scrolling on iOS */
+  -webkit-overflow-scrolling: touch;
+}
+
+/* prevent tap highlight on buttons/links */
+a, button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* prevent text size bump on orientation change (iOS) */
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 /* grid backdrop */

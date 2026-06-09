@@ -18,7 +18,10 @@ import {
   Terminal,
   Copy,
   Check,
+  Menu,
+  X,
 } from "lucide-react"
+import { useState } from "react"
 
 function GithubIcon({ size = 16 }: { size?: number }) {
   return (
@@ -27,7 +30,6 @@ function GithubIcon({ size = 16 }: { size?: number }) {
     </svg>
   )
 }
-import { useState } from "react"
 
 const PLATFORMS = [
   "Claude Code", "Cursor", "Codex", "OpenCode", "Kilo Code",
@@ -64,35 +66,46 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
+function GraphLogo() {
+  return (
+    <svg className="w-7 h-7 shrink-0" viewBox="0 0 48 48" aria-label="Graphify">
+      <circle cx="24" cy="24" r="11" fill="none" stroke="#22c55e" strokeWidth=".4" opacity=".18"/>
+      <line stroke="#4ade80" strokeWidth="1.2" strokeLinecap="round" opacity=".9" x1="24" y1="24" x2="10" y2="11"/>
+      <line stroke="#4ade80" strokeWidth="1.2" strokeLinecap="round" opacity=".9" x1="24" y1="24" x2="39" y2="14"/>
+      <line stroke="#4ade80" strokeWidth="1.2" strokeLinecap="round" opacity=".9" x1="24" y1="24" x2="38" y2="36"/>
+      <line stroke="#4ade80" strokeWidth="1.2" strokeLinecap="round" opacity=".9" x1="24" y1="24" x2="11" y2="37"/>
+      <line stroke="#22c55e" strokeWidth="1.1" strokeLinecap="round" opacity=".55" fill="none" x1="10" y1="11" x2="39" y2="14"/>
+      <line stroke="#22c55e" strokeWidth="1.1" strokeLinecap="round" opacity=".55" fill="none" x1="38" y1="36" x2="11" y2="37"/>
+      <circle fill="#040806" stroke="#22c55e" strokeWidth="1.3" cx="10" cy="11" r="2.6"/>
+      <circle fill="#22c55e" cx="10" cy="11" r="1.1"/>
+      <circle fill="#040806" stroke="#22c55e" strokeWidth="1.3" cx="39" cy="14" r="2.6"/>
+      <circle fill="#22c55e" cx="39" cy="14" r="1.1"/>
+      <circle fill="#040806" stroke="#f59e0b" strokeWidth="1.3" cx="38" cy="36" r="2.8"/>
+      <circle fill="#f59e0b" cx="38" cy="36" r="1.25"/>
+      <circle fill="#040806" stroke="#22c55e" strokeWidth="1.3" cx="11" cy="37" r="2.6"/>
+      <circle fill="#22c55e" cx="11" cy="37" r="1.1"/>
+      <circle fill="#0a1410" stroke="#4ade80" strokeWidth="1.6" cx="24" cy="24" r="4.4"/>
+      <circle fill="#4ade80" cx="24" cy="24" r="1.8"/>
+    </svg>
+  )
+}
+
 export default function Home() {
+  const [menuOpen, setMenuOpen] = useState(false)
+
   return (
     <main className="relative z-10 min-h-screen">
 
       {/* ── NAV ── */}
       <nav className="sticky top-0 z-50 bg-[var(--background)]/80 backdrop-blur-md border-b border-[var(--border)]">
-        <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-2 font-bold text-[var(--foreground)]">
-            <svg className="w-7 h-7" viewBox="0 0 48 48" aria-label="Graphify">
-              <circle cx="24" cy="24" r="11" fill="none" stroke="#22c55e" strokeWidth=".4" opacity=".18"/>
-              <line stroke="#4ade80" strokeWidth="1.2" strokeLinecap="round" opacity=".9" x1="24" y1="24" x2="10" y2="11"/>
-              <line stroke="#4ade80" strokeWidth="1.2" strokeLinecap="round" opacity=".9" x1="24" y1="24" x2="39" y2="14"/>
-              <line stroke="#4ade80" strokeWidth="1.2" strokeLinecap="round" opacity=".9" x1="24" y1="24" x2="38" y2="36"/>
-              <line stroke="#4ade80" strokeWidth="1.2" strokeLinecap="round" opacity=".9" x1="24" y1="24" x2="11" y2="37"/>
-              <line stroke="#22c55e" strokeWidth="1.1" strokeLinecap="round" opacity=".55" fill="none" x1="10" y1="11" x2="39" y2="14"/>
-              <line stroke="#22c55e" strokeWidth="1.1" strokeLinecap="round" opacity=".55" fill="none" x1="38" y1="36" x2="11" y2="37"/>
-              <circle fill="#040806" stroke="#22c55e" strokeWidth="1.3" cx="10" cy="11" r="2.6"/>
-              <circle fill="#22c55e" cx="10" cy="11" r="1.1"/>
-              <circle fill="#040806" stroke="#22c55e" strokeWidth="1.3" cx="39" cy="14" r="2.6"/>
-              <circle fill="#22c55e" cx="39" cy="14" r="1.1"/>
-              <circle fill="#040806" stroke="#f59e0b" strokeWidth="1.3" cx="38" cy="36" r="2.8"/>
-              <circle fill="#f59e0b" cx="38" cy="36" r="1.25"/>
-              <circle fill="#040806" stroke="#22c55e" strokeWidth="1.3" cx="11" cy="37" r="2.6"/>
-              <circle fill="#22c55e" cx="11" cy="37" r="1.1"/>
-              <circle fill="#0a1410" stroke="#4ade80" strokeWidth="1.6" cx="24" cy="24" r="4.4"/>
-              <circle fill="#4ade80" cx="24" cy="24" r="1.8"/>
-            </svg>
-            Graphify
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+          {/* Logo */}
+          <div className="flex items-center gap-2 font-bold text-[var(--foreground)] shrink-0">
+            <GraphLogo />
+            <span>Graphify</span>
           </div>
+
+          {/* Desktop links */}
           <ul className="hidden md:flex gap-6 text-sm text-[var(--muted-foreground)]">
             {["Features", "Platforms", "Install"].map(l => (
               <li key={l}>
@@ -102,58 +115,88 @@ export default function Home() {
               </li>
             ))}
           </ul>
-          <a
-            href="https://pypi.org/project/graphifyy/"
-            className="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-[#021005] text-sm font-semibold px-4 py-1.5 rounded-md transition-colors"
-          >
-            <Download size={14} /> Install
-          </a>
+
+          <div className="flex items-center gap-2">
+            <a
+              href="https://pypi.org/project/graphifyy/"
+              className="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-[#021005] text-sm font-semibold px-3 py-1.5 rounded-md transition-colors"
+            >
+              <Download size={13} />
+              <span className="hidden sm:inline">Install</span>
+            </a>
+            {/* Mobile menu toggle */}
+            <button
+              className="md:hidden text-[var(--muted-foreground)] hover:text-emerald-400 transition-colors p-1"
+              onClick={() => setMenuOpen(o => !o)}
+              aria-label="Toggle menu"
+            >
+              {menuOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          </div>
         </div>
+
+        {/* Mobile dropdown */}
+        {menuOpen && (
+          <div className="md:hidden border-t border-[var(--border)] bg-[var(--background)]/95 px-4 py-4 flex flex-col gap-4">
+            {["Features", "Platforms", "Install"].map(l => (
+              <a
+                key={l}
+                href={`#${l.toLowerCase()}`}
+                className="text-sm text-[var(--muted-foreground)] hover:text-emerald-400 transition-colors"
+                onClick={() => setMenuOpen(false)}
+              >
+                {l}
+              </a>
+            ))}
+          </div>
+        )}
       </nav>
 
       {/* ── HERO ── */}
-      <section className="max-w-6xl mx-auto px-6 pt-16 pb-8">
-        <Card className="w-full h-[560px] bg-black/[0.96] relative overflow-hidden border-[var(--border)]">
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-16 pb-6 sm:pb-8">
+        <Card className="w-full bg-black/[0.96] relative overflow-hidden border-[var(--border)]">
           <Spotlight className="-top-40 left-0 md:left-60 md:-top-20" fill="white" />
 
-          <div className="flex h-full">
-            {/* Left */}
-            <div className="flex-1 p-10 relative z-10 flex flex-col justify-center">
-              <Badge variant="outline" className="mb-6 w-fit">
+          {/* Stack vertically on mobile, side-by-side on md+ */}
+          <div className="flex flex-col md:flex-row md:h-[560px]">
+
+            {/* Left — text */}
+            <div className="flex-1 p-6 sm:p-10 relative z-10 flex flex-col justify-center">
+              <Badge variant="outline" className="mb-5 w-fit text-xs">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Now supports 20+ AI coding assistants
+                20+ AI coding assistants
               </Badge>
 
-              <h1 className="text-4xl md:text-5xl font-bold leading-tight bg-clip-text text-transparent bg-gradient-to-b from-neutral-50 to-neutral-400">
+              <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold leading-tight bg-clip-text text-transparent bg-gradient-to-b from-neutral-50 to-neutral-400">
                 Your codebase,<br />mapped as a<br />knowledge graph
               </h1>
 
-              <p className="mt-5 text-neutral-400 max-w-sm text-sm leading-relaxed">
+              <p className="mt-4 text-neutral-400 max-w-sm text-sm leading-relaxed">
                 Type{" "}
                 <code className="text-emerald-400 font-mono bg-emerald-500/10 px-1.5 py-0.5 rounded">
                   /graphify .
                 </code>{" "}
-                in your AI assistant and it maps every file — code, docs, PDFs, images, videos — into a queryable knowledge graph in seconds.
+                in your AI assistant. Get a queryable knowledge graph of your entire project in seconds.
               </p>
 
-              <div className="mt-8 flex gap-3 flex-wrap">
+              <div className="mt-6 flex gap-3 flex-wrap">
                 <a
                   href="https://pypi.org/project/graphifyy/"
-                  className="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-[#021005] font-semibold px-5 py-2.5 rounded-lg transition-colors text-sm"
+                  className="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-[#021005] font-semibold px-4 py-2.5 rounded-lg transition-colors text-sm"
                 >
-                  <Download size={15} /> Install free
+                  <Download size={14} /> Install free
                 </a>
                 <a
                   href="https://github.com/safishamsi/graphify"
-                  className="flex items-center gap-2 border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 font-semibold px-5 py-2.5 rounded-lg transition-colors text-sm"
+                  className="flex items-center gap-2 border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 font-semibold px-4 py-2.5 rounded-lg transition-colors text-sm"
                 >
-                  <GithubIcon size={15} /> GitHub
+                  <GithubIcon size={14} /> GitHub
                 </a>
               </div>
             </div>
 
-            {/* Right — 3D Spline scene */}
-            <div className="flex-1 relative">
+            {/* Right — 3D scene (hidden on very small screens to save space, shown sm+) */}
+            <div className="flex-1 relative min-h-[280px] sm:min-h-[340px] md:min-h-0">
               <SplineScene
                 scene="https://prod.spline.design/kZDDjO5HuC9GJUM2/scene.splinecode"
                 className="w-full h-full"
@@ -164,21 +207,21 @@ export default function Home() {
       </section>
 
       {/* ── INSTALL STRIP ── */}
-      <section id="install" className="max-w-6xl mx-auto px-6 pb-16">
-        <div className="flex items-center gap-3 bg-[var(--card)] border border-[var(--border)] rounded-xl px-6 py-4 font-mono text-sm w-fit mx-auto">
-          <Terminal size={15} className="text-emerald-400 shrink-0" />
-          <span className="text-[var(--muted-foreground)]">$</span>
-          <span className="text-emerald-400">uv tool install graphifyy</span>
+      <section id="install" className="max-w-6xl mx-auto px-4 sm:px-6 pb-12 sm:pb-16">
+        <div className="flex items-center gap-2 sm:gap-3 bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 sm:px-6 py-3 sm:py-4 font-mono text-xs sm:text-sm w-fit mx-auto max-w-full overflow-x-auto">
+          <Terminal size={14} className="text-emerald-400 shrink-0" />
+          <span className="text-[var(--muted-foreground)] shrink-0">$</span>
+          <span className="text-emerald-400 whitespace-nowrap">uv tool install graphifyy</span>
           <CopyButton text="uv tool install graphifyy" />
         </div>
 
-        <div className="flex flex-wrap justify-center gap-4 mt-6">
+        <div className="flex flex-wrap justify-center gap-3 mt-5">
           {[
-            { name: "graph.html",       desc: "Interactive node graph — click, filter, search" },
-            { name: "GRAPH_REPORT.md",  desc: "God nodes, connections, suggested questions" },
-            { name: "graph.json",       desc: "Full graph — query anytime without re-reading files" },
+            { name: "graph.html",      desc: "Interactive node graph — click, filter, search" },
+            { name: "GRAPH_REPORT.md", desc: "God nodes, connections, suggested questions" },
+            { name: "graph.json",      desc: "Full graph — query without re-reading files" },
           ].map(f => (
-            <div key={f.name} className="bg-[var(--card)] border border-[var(--border)] rounded-xl px-5 py-4 w-64">
+            <div key={f.name} className="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-3 w-full sm:w-56">
               <div className="font-mono text-xs text-emerald-400 mb-1">{f.name}</div>
               <div className="text-xs text-[var(--muted-foreground)]">{f.desc}</div>
             </div>
@@ -187,67 +230,66 @@ export default function Home() {
       </section>
 
       {/* ── FEATURES ── */}
-      <section id="features" className="max-w-6xl mx-auto px-6 pb-20">
-        <div className="text-xs font-bold tracking-widest uppercase text-emerald-500 mb-3">Features</div>
-        <h2 className="text-3xl font-bold text-[var(--foreground)] mb-3">
+      <section id="features" className="max-w-6xl mx-auto px-4 sm:px-6 pb-16 sm:pb-20">
+        <div className="text-xs font-bold tracking-widest uppercase text-emerald-500 mb-2">Features</div>
+        <h2 className="text-2xl sm:text-3xl font-bold text-[var(--foreground)] mb-3">
           Everything you need to understand a codebase
         </h2>
-        <p className="text-[var(--muted-foreground)] mb-10 max-w-xl">
+        <p className="text-[var(--muted-foreground)] mb-8 text-sm sm:text-base max-w-xl">
           Built for large, messy, real-world repositories — not toy examples.
         </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {FEATURES.map(({ icon: Icon, title, desc }) => (
             <Card
               key={title}
-              className="p-6 bg-[var(--card)] border-[var(--border)] hover:border-emerald-500/40 transition-colors group"
+              className="p-5 bg-[var(--card)] border-[var(--border)] hover:border-emerald-500/40 transition-colors group"
             >
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center mb-4 group-hover:bg-emerald-500/20 transition-colors">
-                <Icon size={18} className="text-emerald-400" />
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/10 flex items-center justify-center mb-3 group-hover:bg-emerald-500/20 transition-colors">
+                <Icon size={16} className="text-emerald-400" />
               </div>
-              <h3 className="font-semibold text-[var(--foreground)] mb-2">{title}</h3>
-              <p className="text-sm text-[var(--muted-foreground)] leading-relaxed">{desc}</p>
+              <h3 className="font-semibold text-[var(--foreground)] mb-1.5 text-sm">{title}</h3>
+              <p className="text-xs text-[var(--muted-foreground)] leading-relaxed">{desc}</p>
             </Card>
           ))}
         </div>
       </section>
 
       {/* ── TERMINAL DEMO ── */}
-      <section className="max-w-6xl mx-auto px-6 pb-20">
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-16 sm:pb-20">
         <div className="bg-[#050d08] border border-[var(--border)] rounded-xl overflow-hidden">
-          <div className="bg-[var(--card)] border-b border-[var(--border)] px-4 py-3 flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full bg-[#ff5f57]" />
-            <span className="w-3 h-3 rounded-full bg-[#febc2e]" />
-            <span className="w-3 h-3 rounded-full bg-[#28c840]" />
+          <div className="bg-[var(--card)] border-b border-[var(--border)] px-4 py-2.5 flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#ff5f57]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#febc2e]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#28c840]" />
             <span className="flex-1 text-center text-xs text-[var(--muted-foreground)]">graphify — your-project</span>
           </div>
-          <pre className="p-6 font-mono text-sm leading-7 overflow-x-auto whitespace-pre-wrap">
+          <pre className="p-4 sm:p-6 font-mono text-xs sm:text-sm leading-6 sm:leading-7 overflow-x-auto whitespace-pre-wrap break-words">
             <span className="text-[#3a5040]">$ </span>
             <span className="text-emerald-400">/graphify .</span>{"\n\n"}
             <span className="text-[#6b9b7a]">  Extracting  439 files …{"\n"}</span>
             <span className="text-[#6b9b7a]">  Building graph  (nodes: 1 247, edges: 4 831) …{"\n"}</span>
-            <span className="text-[#6b9b7a]">  Clustering  12 communities …{"\n"}</span>
-            <span className="text-[#6b9b7a]">  Rendering HTML …{"\n\n"}</span>
+            <span className="text-[#6b9b7a]">  Clustering  12 communities …{"\n\n"}</span>
             <span className="text-amber-400">  ✓ graphify-out/graph.html{"\n"}</span>
             <span className="text-amber-400">  ✓ graphify-out/GRAPH_REPORT.md{"\n"}</span>
             <span className="text-amber-400">  ✓ graphify-out/graph.json{"\n\n"}</span>
             <span className="text-[#3a5040]">$ </span>
-            <span className="text-emerald-400">/graphify query &quot;what connects auth to the database layer?&quot;</span>{"\n\n"}
-            <span className="text-[#6b9b7a]">  Shortest path: AuthService → TokenStore → DatabasePool{"\n"}</span>
+            <span className="text-emerald-400">/graphify query &quot;auth → database?&quot;</span>{"\n\n"}
+            <span className="text-[#6b9b7a]">  Path: AuthService → TokenStore → DatabasePool{"\n"}</span>
             <span className="text-[#6b9b7a]">  via: session_id (EXTRACTED), pool_acquire (INFERRED)</span>
           </pre>
         </div>
       </section>
 
       {/* ── PLATFORMS ── */}
-      <section id="platforms" className="max-w-6xl mx-auto px-6 pb-20">
-        <div className="text-xs font-bold tracking-widest uppercase text-emerald-500 mb-3">Platforms</div>
-        <h2 className="text-3xl font-bold text-[var(--foreground)] mb-3">
+      <section id="platforms" className="max-w-6xl mx-auto px-4 sm:px-6 pb-16 sm:pb-20">
+        <div className="text-xs font-bold tracking-widest uppercase text-emerald-500 mb-2">Platforms</div>
+        <h2 className="text-2xl sm:text-3xl font-bold text-[var(--foreground)] mb-3">
           Works in every AI coding assistant
         </h2>
-        <p className="text-[var(--muted-foreground)] mb-8">
-          One install command per platform. Uninstall everything at once with{" "}
-          <code className="font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded text-xs">
+        <p className="text-[var(--muted-foreground)] mb-6 text-sm">
+          One install command per platform. Remove everything with{" "}
+          <code className="font-mono text-emerald-400 bg-emerald-500/10 px-1 py-0.5 rounded text-xs">
             graphify uninstall
           </code>
         </p>
@@ -255,7 +297,7 @@ export default function Home() {
           {PLATFORMS.map(p => (
             <div
               key={p}
-              className="flex items-center gap-2 bg-[var(--card)] border border-[var(--border)] rounded-lg px-3 py-1.5 text-sm text-[var(--foreground)]"
+              className="flex items-center gap-1.5 bg-[var(--card)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--foreground)]"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
               {p}
@@ -265,23 +307,25 @@ export default function Home() {
       </section>
 
       {/* ── CTA ── */}
-      <section className="max-w-6xl mx-auto px-6 pb-20">
-        <Card className="bg-gradient-to-br from-[#061209] to-[#0a1e10] border-emerald-500/25 p-16 text-center">
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-16 sm:pb-20">
+        <Card className="bg-gradient-to-br from-[#061209] to-[#0a1e10] border-emerald-500/25 px-6 py-12 sm:p-16 text-center">
           <div className="text-xs font-bold tracking-widest uppercase text-emerald-500 mb-3">Get started</div>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] mb-3">
+          <h2 className="text-2xl sm:text-3xl font-bold text-[var(--foreground)] mb-3">
             Start mapping your codebase today
           </h2>
-          <p className="text-[var(--muted-foreground)] mb-8">Two commands. Your entire project as a knowledge graph.</p>
-          <div className="flex gap-3 justify-center flex-wrap">
+          <p className="text-[var(--muted-foreground)] mb-8 text-sm">
+            Two commands. Your entire project as a knowledge graph.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
             <a
               href="https://pypi.org/project/graphifyy/"
-              className="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-[#021005] font-semibold px-6 py-3 rounded-lg transition-colors"
+              className="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-[#021005] font-semibold px-6 py-3 rounded-lg transition-colors w-full sm:w-auto justify-center"
             >
               <Download size={16} /> Install graphifyy
             </a>
             <a
               href="https://github.com/safishamsi/graphify"
-              className="flex items-center gap-2 border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 font-semibold px-6 py-3 rounded-lg transition-colors"
+              className="flex items-center gap-2 border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 font-semibold px-6 py-3 rounded-lg transition-colors w-full sm:w-auto justify-center"
             >
               <GithubIcon size={16} /> View on GitHub
             </a>
@@ -290,9 +334,9 @@ export default function Home() {
       </section>
 
       {/* ── FOOTER ── */}
-      <footer className="border-t border-[var(--border)] max-w-6xl mx-auto px-6 py-8 flex flex-wrap gap-4 items-center justify-between text-sm text-[var(--muted-foreground)]">
+      <footer className="border-t border-[var(--border)] max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row gap-4 items-center justify-between text-xs sm:text-sm text-[var(--muted-foreground)]">
         <div>© 2026 Graphify · graphifylabs.ai</div>
-        <div className="flex gap-5">
+        <div className="flex flex-wrap gap-4 justify-center">
           {[
             { label: "GitHub",   href: "https://github.com/safishamsi/graphify" },
             { label: "PyPI",     href: "https://pypi.org/project/graphifyy/" },
