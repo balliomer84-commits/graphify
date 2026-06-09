@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Graphify — Knowledge Graph for AI Coding Assistants</title>
+  <meta name="description" content="Type /graphify in your AI coding assistant and it maps your entire project — code, docs, PDFs, images, videos — into a knowledge graph you can query." />
+  <style>
+    :root {
+      --green:      #22c55e;
+      --green-bright: #4ade80;
+      --amber:      #f59e0b;
+      --bg:         #030706;
+      --bg2:        #0a110d;
+      --bg3:        #0f1a13;
+      --border:     rgba(34,197,94,.18);
+      --text:       #e2e8e4;
+      --muted:      #7a9382;
+      --font-mono:  'JetBrains Mono', 'Fira Code', 'Cascadia Code', ui-monospace, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      font-size: 16px;
+      line-height: 1.65;
+      overflow-x: hidden;
+    }
+
+    a { color: var(--green-bright); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* ── GRID NOISE BACKDROP ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── ANIMATED GRAPH CANVAS ── */
+    #graph-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      opacity: .45;
+    }
+
+    /* ── LAYOUT ── */
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* ── NAV ── */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(3,7,6,.82);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    nav .inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 60px;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+    nav .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.1rem;
+      color: var(--text);
+    }
+    nav .logo svg { width: 32px; height: 32px; flex-shrink: 0; }
+    nav ul {
+      display: flex;
+      gap: 28px;
+      list-style: none;
+    }
+    nav ul a {
+      color: var(--muted);
+      font-size: .9rem;
+      transition: color .2s;
+    }
+    nav ul a:hover { color: var(--green-bright); text-decoration: none; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 18px;
+      border-radius: 6px;
+      font-size: .875rem;
+      font-weight: 600;
+      transition: all .2s;
+      cursor: pointer;
+      border: none;
+    }
+    .btn-primary {
+      background: var(--green);
+      color: #021005;
+    }
+    .btn-primary:hover { background: var(--green-bright); text-decoration: none; }
+    .btn-outline {
+      background: transparent;
+      color: var(--green-bright);
+      border: 1px solid var(--green);
+    }
+    .btn-outline:hover { background: rgba(34,197,94,.1); text-decoration: none; }
+
+    /* ── HERO ── */
+    .hero {
+      padding: 120px 0 80px;
+      text-align: center;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(34,197,94,.08);
+      border: 1px solid rgba(34,197,94,.3);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: .8rem;
+      color: var(--green-bright);
+      margin-bottom: 28px;
+    }
+    .hero-badge span { width: 6px; height: 6px; background: var(--green); border-radius: 50%; display: inline-block; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.5)} }
+    .hero h1 {
+      font-size: clamp(2.2rem, 5vw, 4rem);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -.02em;
+      margin-bottom: 20px;
+    }
+    .hero h1 em {
+      font-style: normal;
+      color: var(--green-bright);
+    }
+    .hero p.lead {
+      font-size: clamp(1rem, 2vw, 1.2rem);
+      color: var(--muted);
+      max-width: 620px;
+      margin: 0 auto 36px;
+    }
+    .hero-cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 60px; }
+
+    /* install block */
+    .install-block {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 20px;
+      font-family: var(--font-mono);
+      font-size: .95rem;
+      color: var(--green-bright);
+    }
+    .install-block .prompt { color: var(--muted); user-select: none; }
+    .copy-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+      transition: color .2s;
+      font-size: .8rem;
+    }
+    .copy-btn:hover { color: var(--green-bright); }
+
+    /* ── OUTPUT DEMO ── */
+    .output-demo {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 40px;
+    }
+    .output-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 20px;
+      min-width: 200px;
+      text-align: left;
+    }
+    .output-card .fname {
+      font-family: var(--font-mono);
+      font-size: .8rem;
+      color: var(--green-bright);
+      margin-bottom: 4px;
+    }
+    .output-card .fdesc { font-size: .82rem; color: var(--muted); }
+
+    /* ── SECTION BASE ── */
+    section { padding: 80px 0; }
+    .section-label {
+      font-size: .75rem;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--green);
+      margin-bottom: 12px;
+    }
+    h2 {
+      font-size: clamp(1.6rem, 3vw, 2.4rem);
+      font-weight: 800;
+      letter-spacing: -.02em;
+      margin-bottom: 16px;
+    }
+    .section-sub {
+      color: var(--muted);
+      font-size: 1.05rem;
+      max-width: 560px;
+    }
+    .sep { border: none; border-top: 1px solid var(--border); }
+
+    /* ── HOW IT WORKS ── */
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 24px;
+      margin-top: 48px;
+    }
+    .step {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px 24px;
+      position: relative;
+      overflow: hidden;
+    }
+    .step::before {
+      content: attr(data-n);
+      position: absolute;
+      top: -10px;
+      right: 14px;
+      font-size: 4rem;
+      font-weight: 900;
+      color: rgba(34,197,94,.06);
+      pointer-events: none;
+      line-height: 1;
+    }
+    .step-icon { font-size: 1.6rem; margin-bottom: 14px; }
+    .step h3 { font-size: 1rem; font-weight: 700; margin-bottom: 8px; }
+    .step p { font-size: .88rem; color: var(--muted); }
+    .step code {
+      font-family: var(--font-mono);
+      font-size: .82rem;
+      background: rgba(34,197,94,.08);
+      color: var(--green-bright);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    /* ── FEATURES ── */
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 24px;
+      margin-top: 48px;
+    }
+    .feature {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px 24px;
+      transition: border-color .2s, background .2s;
+    }
+    .feature:hover { border-color: rgba(34,197,94,.45); background: var(--bg3); }
+    .feature-icon {
+      width: 44px; height: 44px;
+      background: rgba(34,197,94,.1);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem;
+      margin-bottom: 16px;
+    }
+    .feature h3 { font-size: 1rem; font-weight: 700; margin-bottom: 8px; }
+    .feature p { font-size: .88rem; color: var(--muted); }
+
+    /* ── PLATFORMS ── */
+    .platforms-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 40px;
+    }
+    .platform-chip {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 14px;
+      font-size: .82rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .platform-chip .dot { width: 6px; height: 6px; background: var(--green); border-radius: 50%; flex-shrink: 0; }
+
+    /* ── FILE TYPES ── */
+    .filetypes {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-top: 40px;
+    }
+    .filetype-group {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+    .filetype-group .group-label {
+      font-size: .75rem;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--green);
+      margin-bottom: 10px;
+    }
+    .filetype-group .exts {
+      font-family: var(--font-mono);
+      font-size: .78rem;
+      color: var(--muted);
+      line-height: 1.8;
+    }
+
+    /* ── TERMINAL ── */
+    .terminal {
+      background: #050d08;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-top: 40px;
+    }
+    .terminal-bar {
+      background: var(--bg2);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .dot-r { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+    .dot-y { width: 12px; height: 12px; border-radius: 50%; background: #febc2e; }
+    .dot-g { width: 12px; height: 12px; border-radius: 50%; background: #28c840; }
+    .terminal-title { flex: 1; text-align: center; font-size: .78rem; color: var(--muted); }
+    .terminal pre {
+      padding: 24px 28px;
+      font-family: var(--font-mono);
+      font-size: .84rem;
+      line-height: 1.75;
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+    .t-cmd  { color: var(--green-bright); }
+    .t-out  { color: #6b9b7a; }
+    .t-hi   { color: #f59e0b; }
+    .t-dim  { color: #3a5040; }
+
+    /* ── QUERIES ── */
+    .queries {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+      margin-top: 40px;
+    }
+    .query-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+    .query-card .q {
+      font-family: var(--font-mono);
+      font-size: .82rem;
+      color: var(--green-bright);
+      margin-bottom: 8px;
+    }
+    .query-card .a { font-size: .85rem; color: var(--muted); }
+
+    /* ── CTA BAND ── */
+    .cta-band {
+      background: linear-gradient(135deg, #061209, #0a1e10);
+      border: 1px solid rgba(34,197,94,.25);
+      border-radius: 16px;
+      padding: 64px 40px;
+      text-align: center;
+      margin: 0 0 80px;
+    }
+    .cta-band h2 { margin-bottom: 12px; }
+    .cta-band p { color: var(--muted); margin-bottom: 32px; }
+    .cta-band .cta-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+    /* ── FOOTER ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 32px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      justify-content: space-between;
+      font-size: .82rem;
+      color: var(--muted);
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+    footer a { color: var(--muted); }
+    footer a:hover { color: var(--green-bright); }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 640px) {
+      nav ul { display: none; }
+      .hero { padding: 80px 0 60px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- animated graph background -->
+<canvas id="graph-bg"></canvas>
+
+<!-- ── NAV ── -->
+<nav>
+  <div class="inner">
+    <a class="logo" href="#" style="text-decoration:none">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-label="Graphify">
+        <defs><style>
+          .e{stroke:#22c55e;stroke-width:1.1;stroke-linecap:round;opacity:.55;fill:none}
+          .eh{stroke:#4ade80;stroke-width:1.2;stroke-linecap:round;opacity:.9;fill:none}
+          .n{fill:#040806;stroke:#22c55e;stroke-width:1.3}
+          .nh{fill:#0a1410;stroke:#4ade80;stroke-width:1.6}
+          .na{fill:#040806;stroke:#f59e0b;stroke-width:1.3}
+        </style></defs>
+        <circle cx="24" cy="24" r="11" fill="none" stroke="#22c55e" stroke-width=".4" opacity=".18"/>
+        <line class="eh" x1="24" y1="24" x2="10" y2="11"/>
+        <line class="eh" x1="24" y1="24" x2="39" y2="14"/>
+        <line class="eh" x1="24" y1="24" x2="38" y2="36"/>
+        <line class="eh" x1="24" y1="24" x2="11" y2="37"/>
+        <line class="e" x1="10" y1="11" x2="39" y2="14"/>
+        <line class="e" x1="39" y1="14" x2="38" y2="36"/>
+        <line class="e" x1="38" y1="36" x2="11" y2="37"/>
+        <line class="e" x1="11" y1="37" x2="10" y2="11"/>
+        <circle class="n" cx="10" cy="11" r="2.6"/><circle cx="10" cy="11" r="1.1" fill="#22c55e"/>
+        <circle class="n" cx="39" cy="14" r="2.6"/><circle cx="39" cy="14" r="1.1" fill="#22c55e"/>
+        <circle class="na" cx="38" cy="36" r="2.8"/><circle cx="38" cy="36" r="1.25" fill="#f59e0b"/>
+        <circle class="n" cx="11" cy="37" r="2.6"/><circle cx="11" cy="37" r="1.1" fill="#22c55e"/>
+        <circle class="nh" cx="24" cy="24" r="4.4"/><circle cx="24" cy="24" r="1.8" fill="#4ade80"/>
+      </svg>
+      Graphify
+    </a>
+    <ul>
+      <li><a href="#how-it-works">How it works</a></li>
+      <li><a href="#features">Features</a></li>
+      <li><a href="#platforms">Platforms</a></li>
+      <li><a href="#file-types">File types</a></li>
+    </ul>
+    <a class="btn btn-primary" href="https://pypi.org/project/graphifyy/">Install</a>
+  </div>
+</nav>
+
+<!-- ── HERO ── -->
+<section class="hero">
+  <div class="container">
+    <div class="hero-badge">
+      <span></span> Now supports 20+ AI coding assistants
+    </div>
+
+    <h1>Your codebase,<br/>mapped as a <em>knowledge graph</em></h1>
+
+    <p class="lead">
+      Type <code style="font-family:var(--font-mono);color:var(--green-bright)">/graphify .</code>
+      in your AI assistant and it maps every file — code, docs, PDFs, images, videos — into
+      a queryable knowledge graph in seconds.
+    </p>
+
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="https://pypi.org/project/graphifyy/">
+        ↓ Install
+      </a>
+      <a class="btn btn-outline" href="https://github.com/safishamsi/graphify">
+        GitHub
+      </a>
+    </div>
+
+    <div class="install-block">
+      <span class="prompt">$</span>
+      <span id="install-cmd">uv tool install graphifyy</span>
+      <button class="copy-btn" onclick="copy('uv tool install graphifyy',this)" title="Copy">⎘ copy</button>
+    </div>
+
+    <div class="output-demo">
+      <div class="output-card">
+        <div class="fname">graph.html</div>
+        <div class="fdesc">Interactive node graph — click, filter, search</div>
+      </div>
+      <div class="output-card">
+        <div class="fname">GRAPH_REPORT.md</div>
+        <div class="fdesc">God nodes, surprising connections, suggested questions</div>
+      </div>
+      <div class="output-card">
+        <div class="fname">graph.json</div>
+        <div class="fdesc">Full graph — query anytime without re-reading files</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="sep" />
+
+<!-- ── HOW IT WORKS ── -->
+<section id="how-it-works">
+  <div class="container">
+    <div class="section-label">How it works</div>
+    <h2>Three commands. Zero friction.</h2>
+    <p class="section-sub">From install to queryable knowledge graph in under five minutes.</p>
+
+    <div class="steps">
+      <div class="step" data-n="1">
+        <div class="step-icon">📦</div>
+        <h3>Install the package</h3>
+        <p><code>uv tool install graphifyy</code> — puts <code>graphify</code> on PATH automatically.</p>
+      </div>
+      <div class="step" data-n="2">
+        <div class="step-icon">🔌</div>
+        <h3>Register the skill</h3>
+        <p>Run <code>graphify install</code> once to wire it into your AI assistant of choice.</p>
+      </div>
+      <div class="step" data-n="3">
+        <div class="step-icon">🗺️</div>
+        <h3>Map your project</h3>
+        <p>Type <code>/graphify .</code> in your assistant. Get a graph, a report, and a JSON file.</p>
+      </div>
+      <div class="step" data-n="4">
+        <div class="step-icon">🔍</div>
+        <h3>Query in natural language</h3>
+        <p><code>/graphify query "what connects auth to the DB?"</code> — instant answers, no grepping.</p>
+      </div>
+    </div>
+
+    <!-- terminal demo -->
+    <div class="terminal">
+      <div class="terminal-bar">
+        <span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span>
+        <span class="terminal-title">graphify — your-project</span>
+      </div>
+      <pre><span class="t-dim">$</span> <span class="t-cmd">/graphify .</span>
+
+<span class="t-out">  Extracting  439 files …</span>
+<span class="t-out">  Building graph  (nodes: 1 247, edges: 4 831) …</span>
+<span class="t-out">  Clustering  12 communities …</span>
+<span class="t-out">  Rendering HTML …</span>
+
+<span class="t-hi">  ✓ graphify-out/graph.html</span>
+<span class="t-hi">  ✓ graphify-out/GRAPH_REPORT.md</span>
+<span class="t-hi">  ✓ graphify-out/graph.json</span>
+
+<span class="t-dim">$</span> <span class="t-cmd">/graphify query "what connects the auth service to the database layer?"</span>
+
+<span class="t-out">  Shortest path: AuthService → TokenStore → DatabasePool</span>
+<span class="t-out">  via: session_id (EXTRACTED), pool_acquire (INFERRED)</span></pre>
+    </div>
+  </div>
+</section>
+
+<hr class="sep" />
+
+<!-- ── FEATURES ── -->
+<section id="features">
+  <div class="container">
+    <div class="section-label">Features</div>
+    <h2>Everything you need to understand a codebase</h2>
+    <p class="section-sub">Built for large, messy, real-world repositories — not toy examples.</p>
+
+    <div class="features">
+      <div class="feature">
+        <div class="feature-icon">🕸️</div>
+        <h3>God Nodes</h3>
+        <p>Surfaces the most-connected concepts in your project. Everything flows through these — find them in seconds.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">🔗</div>
+        <h3>Surprising Connections</h3>
+        <p>Links between things that live in different files or modules — ranked by how unexpected they are.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">💬</div>
+        <h3>The "Why" Layer</h3>
+        <p><code># NOTE:</code>, <code># WHY:</code>, <code># HACK:</code> and docstrings become first-class graph nodes linked to the code they explain.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">✅</div>
+        <h3>Confidence Tags</h3>
+        <p>Every relationship is marked <strong>EXTRACTED</strong>, <strong>INFERRED</strong>, or <strong>AMBIGUOUS</strong>. You always know what was found vs. guessed.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">🔄</div>
+        <h3>Incremental Updates</h3>
+        <p>Re-extract only changed files with <code>--update</code>. Hook into git commits for automatic rebuilds.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">🌐</div>
+        <h3>Interactive HTML Graph</h3>
+        <p>Open <code>graph.html</code> in any browser. Click nodes, follow edges, filter by community, search by name.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">🔀</div>
+        <h3>Multi-graph Merge</h3>
+        <p>Combine graphs from multiple repos into one: <code>graphify merge-graphs a.json b.json</code></p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">🧩</div>
+        <h3>MCP Server</h3>
+        <p>Expose your graph as an MCP stdio server so any MCP-aware client can query it directly.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">📊</div>
+        <h3>Call-flow Architecture</h3>
+        <p>Export readable architecture pages with Mermaid call-flow diagrams: <code>graphify export callflow-html</code></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="sep" />
+
+<!-- ── QUERIES ── -->
+<section>
+  <div class="container">
+    <div class="section-label">Natural language queries</div>
+    <h2>Ask questions, get graph-backed answers</h2>
+    <p class="section-sub">No more grepping through files. Query your codebase like a database.</p>
+
+    <div class="queries">
+      <div class="query-card">
+        <div class="q">/graphify query "what connects auth to the database?"</div>
+        <div class="a">Traces the shortest path between two concepts across your entire codebase.</div>
+      </div>
+      <div class="query-card">
+        <div class="q">/graphify path "UserService" "DatabasePool"</div>
+        <div class="a">Shows every route between two nodes, ranked by edge weight.</div>
+      </div>
+      <div class="query-card">
+        <div class="q">/graphify explain "RateLimiter"</div>
+        <div class="a">Returns everything the graph knows about a concept: edges, community, why-comments, confidence.</div>
+      </div>
+      <div class="query-card">
+        <div class="q">/graphify add https://arxiv.org/abs/1706.03762</div>
+        <div class="a">Fetches a paper or YouTube video, transcribes it, and merges it into your graph.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="sep" />
+
+<!-- ── PLATFORMS ── -->
+<section id="platforms">
+  <div class="container">
+    <div class="section-label">Platforms</div>
+    <h2>Works in every AI coding assistant</h2>
+    <p class="section-sub">One install command per platform. Uninstall everything at once with <code style="font-family:var(--font-mono);color:var(--green-bright)">graphify uninstall</code>.</p>
+
+    <div class="platforms-grid">
+      <div class="platform-chip"><span class="dot"></span>Claude Code</div>
+      <div class="platform-chip"><span class="dot"></span>Cursor</div>
+      <div class="platform-chip"><span class="dot"></span>Codex</div>
+      <div class="platform-chip"><span class="dot"></span>OpenCode</div>
+      <div class="platform-chip"><span class="dot"></span>Kilo Code</div>
+      <div class="platform-chip"><span class="dot"></span>GitHub Copilot CLI</div>
+      <div class="platform-chip"><span class="dot"></span>VS Code Copilot Chat</div>
+      <div class="platform-chip"><span class="dot"></span>Aider</div>
+      <div class="platform-chip"><span class="dot"></span>Gemini CLI</div>
+      <div class="platform-chip"><span class="dot"></span>Amp</div>
+      <div class="platform-chip"><span class="dot"></span>Kiro IDE/CLI</div>
+      <div class="platform-chip"><span class="dot"></span>Factory Droid</div>
+      <div class="platform-chip"><span class="dot"></span>Trae</div>
+      <div class="platform-chip"><span class="dot"></span>OpenClaw</div>
+      <div class="platform-chip"><span class="dot"></span>Hermes</div>
+      <div class="platform-chip"><span class="dot"></span>Kimi Code</div>
+      <div class="platform-chip"><span class="dot"></span>Pi coding agent</div>
+      <div class="platform-chip"><span class="dot"></span>Devin CLI</div>
+      <div class="platform-chip"><span class="dot"></span>Google Antigravity</div>
+    </div>
+  </div>
+</section>
+
+<hr class="sep" />
+
+<!-- ── FILE TYPES ── -->
+<section id="file-types">
+  <div class="container">
+    <div class="section-label">File types</div>
+    <h2>Handles everything in your project</h2>
+    <p class="section-sub">Code is extracted locally with no API calls (AST via tree-sitter). Everything else goes through your assistant's model API.</p>
+
+    <div class="filetypes">
+      <div class="filetype-group">
+        <div class="group-label">Code — 33 languages</div>
+        <div class="exts">.py .ts .js .tsx .jsx .go .rs .java .c .cpp .rb .cs .kt .scala .php .swift .lua .zig .dart .vue .svelte .astro + more</div>
+      </div>
+      <div class="filetype-group">
+        <div class="group-label">Documents</div>
+        <div class="exts">.md .mdx .html .txt .rst .yaml .yml .pdf .docx .xlsx</div>
+      </div>
+      <div class="filetype-group">
+        <div class="group-label">Images</div>
+        <div class="exts">.png .jpg .webp .gif</div>
+      </div>
+      <div class="filetype-group">
+        <div class="group-label">Video / Audio</div>
+        <div class="exts">.mp4 .mov .mp3 .wav + YouTube URLs</div>
+      </div>
+      <div class="filetype-group">
+        <div class="group-label">MCP configs</div>
+        <div class="exts">.mcp.json mcp.json claude_desktop_config.json — extracts server nodes, env var requirements</div>
+      </div>
+      <div class="filetype-group">
+        <div class="group-label">Google Workspace</div>
+        <div class="exts">.gdoc .gsheet .gslides (opt-in, requires gws auth)</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="sep" />
+
+<!-- ── CTA BAND ── -->
+<section>
+  <div class="container">
+    <div class="cta-band">
+      <div class="section-label">Get started</div>
+      <h2>Start mapping your codebase today</h2>
+      <p>Two commands. Your entire project as a knowledge graph.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://pypi.org/project/graphifyy/">↓ Install graphifyy</a>
+        <a class="btn btn-outline" href="https://github.com/safishamsi/graphify">View on GitHub</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── FOOTER ── -->
+<footer>
+  <div>
+    © 2026 Graphify · <a href="https://graphifylabs.ai">graphifylabs.ai</a>
+  </div>
+  <div style="display:flex;gap:20px">
+    <a href="https://github.com/safishamsi/graphify">GitHub</a>
+    <a href="https://pypi.org/project/graphifyy/">PyPI</a>
+    <a href="https://x.com/graphifyy">X / Twitter</a>
+    <a href="https://www.linkedin.com/in/safi-shamsi">LinkedIn</a>
+  </div>
+</footer>
+
+<script>
+  /* ── copy helper ── */
+  function copy(text, btn) {
+    navigator.clipboard.writeText(text).then(() => {
+      const orig = btn.textContent;
+      btn.textContent = '✓ copied';
+      setTimeout(() => btn.textContent = orig, 1800);
+    });
+  }
+
+  /* ── animated graph canvas ── */
+  (function () {
+    const canvas = document.getElementById('graph-bg');
+    const ctx = canvas.getContext('2d');
+    let W, H, nodes, edges;
+    const NODE_COUNT = 38;
+    const GREEN = '#22c55e';
+    const AMBER = '#f59e0b';
+
+    function resize() {
+      W = canvas.width  = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    }
+
+    function mkNodes() {
+      nodes = Array.from({ length: NODE_COUNT }, (_, i) => ({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        vx: (Math.random() - .5) * .28,
+        vy: (Math.random() - .5) * .28,
+        r: Math.random() < .12 ? 5 : Math.random() < .3 ? 3 : 2,
+        color: Math.random() < .1 ? AMBER : GREEN,
+        hub: Math.random() < .12,
+      }));
+
+      // connect nearby nodes
+      edges = [];
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const dx = nodes[i].x - nodes[j].x;
+          const dy = nodes[i].y - nodes[j].y;
+          if (Math.hypot(dx, dy) < 220) edges.push([i, j]);
+        }
+      }
+    }
+
+    function tick() {
+      ctx.clearRect(0, 0, W, H);
+
+      // edges
+      for (const [a, b] of edges) {
+        const na = nodes[a], nb = nodes[b];
+        const d = Math.hypot(na.x - nb.x, na.y - nb.y);
+        const alpha = Math.max(0, 1 - d / 220) * .18;
+        ctx.beginPath();
+        ctx.strokeStyle = `rgba(34,197,94,${alpha})`;
+        ctx.lineWidth = .8;
+        ctx.moveTo(na.x, na.y);
+        ctx.lineTo(nb.x, nb.y);
+        ctx.stroke();
+      }
+
+      // nodes
+      for (const n of nodes) {
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+        ctx.fillStyle = n.color;
+        ctx.globalAlpha = n.hub ? .8 : .5;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        n.x += n.vx;
+        n.y += n.vy;
+        if (n.x < 0 || n.x > W) n.vx *= -1;
+        if (n.y < 0 || n.y > H) n.vy *= -1;
+      }
+
+      // rebuild edges periodically (cheap enough at 38 nodes)
+      edges = [];
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const dx = nodes[i].x - nodes[j].x;
+          const dy = nodes[i].y - nodes[j].y;
+          if (Math.hypot(dx, dy) < 220) edges.push([i, j]);
+        }
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    resize();
+    mkNodes();
+    tick();
+    window.addEventListener('resize', () => { resize(); mkNodes(); });
+  })();
+</script>
+</body>
+</html>
